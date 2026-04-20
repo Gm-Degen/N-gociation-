@@ -1,0 +1,1135 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jeu de négociation fournisseur</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+body { background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); color: #fff; min-height: 100vh; overflow-x: hidden; }
+.app { max-width: 1400px; margin: 0 auto; padding: 24px; min-height: 100vh; }
+
+.screen { display: none; animation: fadeIn .4s ease; }
+.screen.active { display: block; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+.header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 32px; padding-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,.1); }
+.header h1 { font-size: 24px; font-weight: 600; }
+.header .logo { color: #7F77DD; }
+.phase-indicator { display: flex; gap: 8px; align-items: center; }
+.phase-dot { width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,.1); display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 14px; transition: all .3s; }
+.phase-dot.active { background: #7F77DD; transform: scale(1.15); }
+.phase-dot.done { background: #1D9E75; }
+
+h1.main-title { font-size: 52px; font-weight: 700; margin-bottom: 16px; background: linear-gradient(135deg, #7F77DD, #1D9E75); -webkit-background-clip: text; background-clip: text; color: transparent; }
+h2.screen-title { font-size: 38px; font-weight: 600; margin-bottom: 12px; }
+h3.section-title { font-size: 24px; font-weight: 500; margin-bottom: 16px; color: #AFA9EC; margin-top: 32px; }
+.subtitle { font-size: 18px; color: rgba(255,255,255,.7); margin-bottom: 32px; line-height: 1.6; }
+
+.btn { padding: 14px 28px; border-radius: 10px; border: none; font-size: 16px; font-weight: 600; cursor: pointer; transition: all .2s; }
+.btn-primary { background: #7F77DD; color: #fff; }
+.btn-primary:hover { background: #534AB7; transform: translateY(-2px); }
+.btn-secondary { background: rgba(255,255,255,.1); color: #fff; border: 1px solid rgba(255,255,255,.2); }
+.btn-success { background: #1D9E75; color: #fff; }
+.btn-success:hover { background: #0F6E56; }
+.btn-large { padding: 18px 40px; font-size: 18px; }
+
+.welcome-card { max-width: 700px; margin: 60px auto; text-align: center; padding: 40px; background: rgba(255,255,255,.05); border-radius: 20px; border: 1px solid rgba(255,255,255,.1); }
+.teams-config { margin: 32px 0; display: flex; flex-direction: column; gap: 12px; }
+.team-input { display: flex; align-items: center; gap: 12px; background: rgba(255,255,255,.05); padding: 12px 16px; border-radius: 10px; }
+.team-input label { min-width: 90px; font-weight: 500; }
+.team-input input { flex: 1; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.15); color: #fff; padding: 10px 14px; border-radius: 8px; font-size: 15px; }
+
+/* Règles */
+.rules-container { max-width: 1200px; margin: 0 auto; }
+.rules-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; margin-top: 28px; }
+.rule-card { background: rgba(255,255,255,.05); border-radius: 16px; padding: 24px; border-left: 4px solid #7F77DD; }
+.rule-card h4 { font-size: 20px; margin-bottom: 12px; display: flex; align-items: center; gap: 10px; }
+.rule-card .icon { font-size: 28px; }
+.rule-card p { font-size: 15px; color: rgba(255,255,255,.85); line-height: 1.7; margin-bottom: 10px; }
+
+.choice-types-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 18px; }
+.choice-type-card { padding: 16px; border-radius: 12px; text-align: center; }
+.choice-type-card.strat { background: #1D9E75; }
+.choice-type-card.ope { background: #378ADD; }
+.choice-type-card.trap { background: #A32D2D; }
+.choice-type-card .type-name { font-weight: 700; font-size: 15px; margin-bottom: 6px; }
+.choice-type-card .type-desc { font-size: 13px; opacity: .9; line-height: 1.4; }
+
+.phases-timeline { display: flex; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
+.phase-pill { flex: 1; min-width: 120px; background: rgba(127,119,221,.15); border: 1px solid rgba(127,119,221,.4); padding: 12px; border-radius: 10px; text-align: center; }
+.phase-pill .phase-num { font-size: 22px; font-weight: 700; color: #AFA9EC; }
+.phase-pill .phase-label { font-size: 12px; margin-top: 4px; opacity: .85; }
+
+.scoring-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 18px; }
+.score-card { padding: 18px; border-radius: 12px; text-align: center; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.15); }
+.score-pts { font-size: 32px; font-weight: 800; color: #FAC775; }
+.score-label { font-size: 14px; margin-top: 4px; opacity: .9; }
+
+/* Scénario */
+.scenario-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 24px; }
+.scenario-card { background: rgba(255,255,255,.05); padding: 24px; border-radius: 16px; border-left: 4px solid #7F77DD; }
+.scenario-card.velox { border-left-color: #1D9E75; }
+.scenario-card.powercell { border-left-color: #D85A30; }
+.scenario-card h4 { font-size: 20px; margin-bottom: 12px; }
+.scenario-card ul { list-style: none; padding-left: 0; }
+.scenario-card li { padding: 6px 0; font-size: 15px; color: rgba(255,255,255,.85); padding-left: 20px; position: relative; }
+.scenario-card li:before { content: "▸"; position: absolute; left: 0; color: #7F77DD; }
+
+/* Apports */
+.knowledge-box { background: rgba(127,119,221,.1); border: 1px solid rgba(127,119,221,.3); border-radius: 16px; padding: 32px; margin: 24px 0; }
+.knowledge-box.flash { border-color: rgba(239,159,39,.4); background: rgba(239,159,39,.08); }
+.knowledge-badge { display: inline-block; padding: 6px 14px; border-radius: 20px; font-size: 13px; font-weight: 600; margin-bottom: 16px; }
+.knowledge-badge.flash { background: #EF9F27; color: #412402; }
+.knowledge-badge.deep { background: #7F77DD; color: #fff; }
+.knowledge-content { font-size: 17px; line-height: 1.8; color: rgba(255,255,255,.92); }
+.knowledge-content p { margin-bottom: 12px; }
+.knowledge-content strong { color: #AFA9EC; font-weight: 600; }
+
+/* Flash AVANT - structuré */
+.concept-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin: 20px 0; }
+.concept-item { background: rgba(127,119,221,.12); border-left: 4px solid #7F77DD; padding: 16px 20px; border-radius: 10px; }
+.concept-item h5 { font-size: 16px; color: #FAC775; margin-bottom: 6px; }
+.concept-item p { font-size: 14px; line-height: 1.5; color: rgba(255,255,255,.85); }
+
+.definition-box { background: rgba(239,159,39,.12); border: 1px solid rgba(239,159,39,.4); border-radius: 12px; padding: 20px; margin: 18px 0; }
+.definition-box .def-label { display: inline-block; background: #EF9F27; color: #412402; padding: 3px 10px; border-radius: 14px; font-size: 11px; font-weight: 700; margin-bottom: 10px; text-transform: uppercase; letter-spacing: .5px; }
+.definition-box .def-content { font-size: 15px; line-height: 1.6; color: rgba(255,255,255,.92); }
+.definition-box .def-content strong { color: #FAC775; }
+
+.bullet-list { list-style: none; padding-left: 0; margin: 14px 0; }
+.bullet-list li { padding: 8px 0 8px 28px; position: relative; font-size: 15px; line-height: 1.6; color: rgba(255,255,255,.88); }
+.bullet-list li:before { content: "▸"; position: absolute; left: 8px; color: #7F77DD; font-weight: bold; font-size: 18px; }
+
+/* Visuels apports APRÈS */
+.deep-section { background: rgba(255,255,255,.04); border-radius: 16px; padding: 28px; margin: 20px 0; border: 1px solid rgba(255,255,255,.08); }
+.deep-section h3 { color: #AFA9EC; font-size: 22px; margin-bottom: 16px; }
+
+.svg-container { background: rgba(255,255,255,.06); border-radius: 14px; padding: 24px; margin: 18px 0; text-align: center; }
+.svg-container svg { max-width: 100%; height: auto; }
+.svg-caption { font-size: 13px; color: rgba(255,255,255,.7); margin-top: 10px; font-style: italic; }
+
+.deep-pillars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 24px 0; }
+.deep-pillar { background: rgba(255,255,255,.06); border-radius: 14px; padding: 20px; text-align: center; border-top: 4px solid #7F77DD; }
+.deep-pillar .pillar-icon { font-size: 38px; margin-bottom: 10px; }
+.deep-pillar .pillar-title { font-size: 17px; font-weight: 700; margin-bottom: 8px; color: #FAC775; }
+.deep-pillar .pillar-desc { font-size: 13px; line-height: 1.5; color: rgba(255,255,255,.8); }
+
+.example-box { background: rgba(29,158,117,.12); border: 1px solid rgba(29,158,117,.35); border-radius: 12px; padding: 18px; margin: 18px 0; }
+.example-box .ex-label { display: inline-block; background: #1D9E75; color: #fff; padding: 3px 10px; border-radius: 14px; font-size: 11px; font-weight: 700; margin-bottom: 10px; text-transform: uppercase; letter-spacing: .5px; }
+.example-box .ex-content { font-size: 15px; line-height: 1.6; color: rgba(255,255,255,.9); }
+.example-box .ex-content strong { color: #5DCAA5; }
+
+.decryption-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 20px 0; }
+.decryption-side { padding: 20px; border-radius: 14px; }
+.decryption-side.good { background: rgba(29,158,117,.12); border: 1px solid rgba(29,158,117,.4); }
+.decryption-side.bad { background: rgba(226,75,74,.12); border: 1px solid rgba(226,75,74,.4); }
+.decryption-side h4 { font-size: 18px; margin-bottom: 10px; }
+.decryption-side.good h4 { color: #5DCAA5; }
+.decryption-side.bad h4 { color: #F09595; }
+.decryption-side ul { list-style: none; padding-left: 0; }
+.decryption-side li { padding: 8px 0 8px 24px; font-size: 14px; line-height: 1.5; position: relative; }
+.decryption-side.good li:before { content: "✓"; position: absolute; left: 0; color: #5DCAA5; font-weight: bold; font-size: 16px; }
+.decryption-side.bad li:before { content: "✗"; position: absolute; left: 0; color: #F09595; font-weight: bold; font-size: 16px; }
+
+.deep-kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 24px 0; }
+.deep-kpi { background: rgba(255,255,255,.06); border-radius: 12px; padding: 18px; text-align: center; }
+.deep-kpi .kpi-value { font-size: 36px; font-weight: 800; color: #FAC775; line-height: 1; }
+.deep-kpi .kpi-label { font-size: 12px; margin-top: 8px; opacity: .85; line-height: 1.4; }
+
+/* Phase de jeu */
+.teams-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 24px; }
+.team-card { background: rgba(255,255,255,.05); border-radius: 16px; padding: 20px; border: 2px solid rgba(255,255,255,.1); transition: border-color .2s; }
+.team-card.selected { border-color: #7F77DD; background: rgba(127,119,221,.1); }
+.team-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+.team-name { font-size: 18px; font-weight: 600; }
+.team-budget { background: #1D9E75; color: #fff; padding: 6px 14px; border-radius: 20px; font-weight: 700; font-size: 15px; }
+.team-budget.warning { background: #EF9F27; color: #412402; }
+.team-budget.danger { background: #E24B4A; }
+.team-actions-list { font-size: 13px; color: rgba(255,255,255,.7); margin-top: 10px; }
+.team-actions-list .tag { display: inline-block; background: rgba(127,119,221,.2); color: #AFA9EC; padding: 3px 9px; border-radius: 6px; margin: 3px 4px 0 0; font-size: 12px; }
+
+.actions-container { margin-top: 32px; }
+.actions-tabs { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+.team-tab { padding: 10px 20px; border-radius: 10px; background: rgba(255,255,255,.05); border: 2px solid rgba(255,255,255,.1); cursor: pointer; font-weight: 600; transition: all .2s; }
+.team-tab.active { background: #7F77DD; border-color: #7F77DD; }
+
+.actions-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-top: 16px; }
+.action-card { padding: 18px; border-radius: 12px; cursor: pointer; transition: all .2s; border: 3px solid transparent; position: relative; background: #2a3552; }
+.action-card:hover { transform: translateY(-3px); }
+.action-card.selected { border-color: #FAC775; background: #3b4a6e; }
+.action-card.disabled { opacity: 0.35; cursor: not-allowed; }
+.action-card.disabled:hover { transform: none; }
+.action-name { font-size: 17px; font-weight: 600; margin-bottom: 8px; color: #fff; }
+.action-desc { font-size: 14px; color: rgba(255,255,255,.75); margin-bottom: 12px; line-height: 1.5; }
+.action-cost { font-size: 18px; font-weight: 800; color: #FAC775; }
+.action-check { position: absolute; top: 12px; right: 12px; width: 28px; height: 28px; border-radius: 50%; background: #FAC775; display: none; align-items: center; justify-content: center; color: #412402; font-size: 16px; font-weight: bold; }
+.action-card.selected .action-check { display: flex; }
+
+/* Événement */
+.event-card { background: rgba(239,159,39,.1); border: 2px solid rgba(239,159,39,.5); border-radius: 20px; padding: 40px; margin: 24px 0; text-align: center; }
+.event-card h3 { font-size: 28px; margin-bottom: 16px; color: #FAC775; }
+.event-card .event-desc { font-size: 18px; line-height: 1.6; color: rgba(255,255,255,.9); }
+.event-card .event-effect { margin-top: 20px; padding: 14px 24px; background: rgba(0,0,0,.3); border-radius: 12px; display: inline-block; font-weight: 600; }
+
+.nav-footer { position: sticky; bottom: 0; background: rgba(22,33,62,.95); backdrop-filter: blur(10px); border-top: 1px solid rgba(255,255,255,.1); padding: 16px 0; margin-top: 40px; display: flex; justify-content: space-between; align-items: center; }
+.nav-footer .info { font-size: 14px; color: rgba(255,255,255,.6); }
+
+.text-center { text-align: center; }
+.mt-20 { margin-top: 20px; }
+.mt-32 { margin-top: 32px; }
+
+@media (max-width: 900px) {
+  .actions-grid, .teams-grid, .scenario-grid, .rules-grid, .deep-pillars, .decryption-grid, .concept-grid { grid-template-columns: 1fr; }
+  .choice-types-grid, .scoring-grid { grid-template-columns: 1fr; }
+  .deep-kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  h1.main-title { font-size: 36px; }
+  h2.screen-title { font-size: 28px; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- HEADER -->
+<div class="header" id="mainHeader" style="display:none;">
+  <h1><span class="logo">●</span> Jeu de négociation fournisseur</h1>
+  <div class="phase-indicator" id="phaseIndicator"></div>
+</div>
+
+<!-- ÉCRAN 1 : ACCUEIL -->
+<div class="screen active" id="screen-welcome">
+  <div class="welcome-card">
+    <h1 class="main-title">Jeu de négociation fournisseur</h1>
+    <p class="subtitle">Master Management de projets logistiques</p>
+    <div style="margin: 24px 0; font-size: 15px; color: rgba(255,255,255,.7); line-height: 1.7;">
+      Chaque équipe démarre avec <strong style="color:#FAC775">15 000 €</strong>.<br>
+      5 phases · 3 équipes
+    </div>
+    <div class="teams-config" id="teamsConfig">
+      <div class="team-input"><label>Équipe 1</label><input type="text" id="team-1" value="Équipe Alpha"></div>
+      <div class="team-input"><label>Équipe 2</label><input type="text" id="team-2" value="Équipe Bravo"></div>
+      <div class="team-input"><label>Équipe 3</label><input type="text" id="team-3" value="Équipe Charlie"></div>
+    </div>
+    <button class="btn btn-primary btn-large" onclick="startGame()">Démarrer le jeu →</button>
+  </div>
+</div>
+
+<!-- ÉCRAN 2 : RÈGLES -->
+<div class="screen" id="screen-rules">
+  <div class="rules-container">
+    <h2 class="screen-title text-center">🎯 Règles du jeu</h2>
+    <p class="subtitle text-center">Avant de commencer, voici comment le jeu fonctionne.</p>
+
+    <div class="rules-grid">
+      <div class="rule-card" style="border-left-color:#1D9E75;">
+        <h4><span class="icon">💰</span> Votre budget</h4>
+        <p>Chaque équipe démarre avec <strong style="color:#FAC775">15 000 €</strong>. Ce budget n'est <strong>pas rechargeable</strong>. Chaque action achetée en diminue le montant.</p>
+        <p>Vous ne pourrez <strong>pas tout acheter</strong> — vous devez arbitrer comme un vrai acheteur.</p>
+      </div>
+      <div class="rule-card" style="border-left-color:#378ADD;">
+        <h4><span class="icon">🛒</span> Vos choix</h4>
+        <p>À chaque phase vous achetez des <strong>actions</strong> en fonction de votre budget et de votre stratégie.</p>
+        <p>⚠️ <strong>Attention</strong> : certains choix sont stratégiques, d'autres opérationnels, et certains n'apportent rien — c'est à vous de juger !</p>
+      </div>
+      <div class="rule-card" style="border-left-color:#EF9F27;">
+        <h4><span class="icon">🎴</span> Événements aléatoires</h4>
+        <p>À chaque phase un <strong>événement imprévu</strong> peut survenir : baisse de prix, urgence, opportunité, choc externe.</p>
+        <p>Les équipes qui ont bien géré leur budget absorbent mieux ces imprévus.</p>
+      </div>
+      <div class="rule-card" style="border-left-color:#D85A30;">
+        <h4><span class="icon">🔗</span> Les cartes s'enchaînent</h4>
+        <p>Les <strong>cartes achetées</strong> en phases 1, 2 et 3 deviennent vos <strong>leviers</strong> en phase 4 de négociation.</p>
+        <p>Vous préparez maintenant ce que vous utiliserez plus tard.</p>
+      </div>
+      <div class="rule-card" style="border-left-color:#7F77DD;">
+        <h4><span class="icon">📚</span> Apports théoriques</h4>
+        <p>Les apports théoriques approfondis arriveront <strong>après vos décisions</strong>, pas avant.</p>
+        <p>Cela reflète la réalité : en négociation, vous devez décider avec les informations disponibles, pas avec un manuel ouvert.</p>
+      </div>
+      <div class="rule-card" style="border-left-color:#5DCAA5;">
+        <h4><span class="icon">🏆</span> Classement final</h4>
+        <p>À la fin du jeu, chaque équipe est notée sur <strong>100 points</strong> selon la qualité de la négociation, la gestion du budget et le bon usage des leviers.</p>
+      </div>
+    </div>
+
+    <h3 class="section-title">🎨 Types de choix disponibles</h3>
+    <div class="choice-types-grid">
+      <div class="choice-type-card strat"><div class="type-name">Choix stratégique</div><div class="type-desc">Apporte un levier pour la suite du jeu</div></div>
+      <div class="choice-type-card ope"><div class="type-name">Choix opérationnel</div><div class="type-desc">Utile pour la négociation directe</div></div>
+      <div class="choice-type-card trap"><div class="type-name">Choix sans intérêt</div><div class="type-desc">Attractif en apparence, inutile en réalité</div></div>
+    </div>
+
+    <h3 class="section-title">📋 Les 5 phases du jeu</h3>
+    <div class="phases-timeline">
+      <div class="phase-pill"><div class="phase-num">1</div><div class="phase-label">Préparation</div></div>
+      <div class="phase-pill"><div class="phase-num">2</div><div class="phase-label">Rapport de force</div></div>
+      <div class="phase-pill"><div class="phase-num">3</div><div class="phase-label">Stratégie</div></div>
+      <div class="phase-pill"><div class="phase-num">4</div><div class="phase-label">Négociation</div></div>
+      <div class="phase-pill"><div class="phase-num">5</div><div class="phase-label">Résultats</div></div>
+    </div>
+
+    <h3 class="section-title">🎯 Scoring final sur 100 points</h3>
+    <div class="scoring-grid">
+      <div class="score-card"><div class="score-pts">70</div><div class="score-label">Conditions de négociation obtenues</div></div>
+      <div class="score-card"><div class="score-pts">20</div><div class="score-label">Gestion du budget (bonus si > 2 000 €)</div></div>
+      <div class="score-card"><div class="score-pts">10</div><div class="score-label">Leviers bien utilisés au bon moment</div></div>
+    </div>
+
+    <div class="text-center mt-32">
+      <button class="btn btn-primary btn-large" onclick="showScreen('scenario')">Découvrir le scénario →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ÉCRAN 3 : SCÉNARIO -->
+<div class="screen" id="screen-scenario">
+  <h2 class="screen-title">Le contexte</h2>
+  <p class="subtitle">Vous êtes l'équipe achats de VELOX, PME bretonne basée à Vannes. Vous devez négocier avec votre fournisseur POWERCELL.</p>
+
+  <div class="scenario-grid">
+    <div class="scenario-card velox">
+      <h4>🏭 VELOX — Ce que vous voulez</h4>
+      <ul>
+        <li>Limiter la hausse à 5% maximum</li>
+        <li>Maintenir un délai de livraison de 4 semaines</li>
+        <li>Garantir un taux de défaut &lt; 0,5%</li>
+        <li>Obtenir un bilan carbone RSE</li>
+        <li>Sécuriser 12 mois de volume minimum</li>
+      </ul>
+    </div>
+    <div class="scenario-card powercell">
+      <h4>⚡ POWERCELL — Ce qu'ils exigent</h4>
+      <ul>
+        <li>Faire passer leur hausse tarifaire de 12%</li>
+        <li>Allonger les délais de paiement à 60 jours</li>
+        <li>Réduire les pénalités de retard de 50%</li>
+        <li>Signer un contrat de 2 ans minimum</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="knowledge-box" style="margin-top: 32px;">
+    <h3 class="section-title" style="margin-bottom:12px; margin-top: 0;">📊 Les chiffres clés</h3>
+    <div class="deep-kpi-grid">
+      <div class="deep-kpi"><div class="kpi-value">35%</div><div class="kpi-label">du coût de revient</div></div>
+      <div class="deep-kpi"><div class="kpi-value">+30%</div><div class="kpi-label">croissance VELOX</div></div>
+      <div class="deep-kpi"><div class="kpi-value">3 mois</div><div class="kpi-label">avant échéance</div></div>
+      <div class="deep-kpi"><div class="kpi-value">+12%</div><div class="kpi-label">hausse demandée</div></div>
+    </div>
+  </div>
+
+  <div class="text-center mt-32">
+    <button class="btn btn-primary btn-large" onclick="goToFlash(1)">Lancer la phase 1 →</button>
+  </div>
+</div>
+
+<!-- ÉCRAN 4 : APPORT FLASH AVANT -->
+<div class="screen" id="screen-flash">
+  <span class="knowledge-badge flash">⚡ Apport théorique — avant les choix</span>
+  <h2 class="screen-title" id="flashTitle"></h2>
+  <div id="flashContent"></div>
+  <div class="text-center mt-32">
+    <button class="btn btn-primary btn-large" onclick="goToPhase()">Démarrer la phase →</button>
+  </div>
+</div>
+
+<!-- ÉCRAN 5 : PHASE DE JEU -->
+<div class="screen" id="screen-phase">
+  <h2 class="screen-title" id="phaseTitle"></h2>
+  <p class="subtitle" id="phaseSubtitle"></p>
+  <div class="teams-grid" id="teamsDisplay"></div>
+  <div class="actions-container">
+    <h3 class="section-title" style="margin-top: 0;">Actions disponibles</h3>
+    <div class="actions-tabs" id="teamTabs"></div>
+    <div class="actions-grid" id="actionsGrid"></div>
+  </div>
+  <div class="nav-footer">
+    <div class="info" id="phaseInfo">Sélectionnez les actions pour chaque équipe</div>
+    <button class="btn btn-success btn-large" onclick="validatePhase()">Valider les choix →</button>
+  </div>
+</div>
+
+<!-- ÉCRAN 6 : ÉVÉNEMENT -->
+<div class="screen" id="screen-event">
+  <h2 class="screen-title text-center">🎴 Événement imprévu</h2>
+  <div class="event-card" id="eventCard">
+    <h3 id="eventTitle"></h3>
+    <div class="event-desc" id="eventDesc"></div>
+    <div class="event-effect" id="eventEffect"></div>
+  </div>
+  <div class="text-center mt-32">
+    <button class="btn btn-primary btn-large" onclick="goToDeep()">Continuer →</button>
+  </div>
+</div>
+
+<!-- ÉCRAN 7 : APPORT APPROFONDI -->
+<div class="screen" id="screen-deep">
+  <span class="knowledge-badge deep">📚 Apport approfondi — décryptage après les choix</span>
+  <h2 class="screen-title" id="deepTitle"></h2>
+  <div id="deepContent"></div>
+  <div class="text-center mt-32">
+    <button class="btn btn-primary btn-large" onclick="nextPhase()">Phase suivante →</button>
+  </div>
+</div>
+
+<!-- ÉCRAN 8 : PHASE 4 (à venir) -->
+<div class="screen" id="screen-phase4">
+  <h2 class="screen-title">Phase 4 — Négociation</h2>
+  <p class="subtitle">Cette phase sera codée dans la prochaine version.</p>
+</div>
+
+<!-- ÉCRAN 9 : RÉSULTATS -->
+<div class="screen" id="screen-final">
+  <h2 class="screen-title">🏆 Résultats finaux</h2>
+</div>
+
+</div>
+
+<script>
+// =============================================
+// DONNÉES DU JEU
+// =============================================
+const GAME_DATA = {
+  phases: {
+    1: {
+      title: "Phase 1 — Préparation",
+      subtitle: "Préparez votre dossier de négociation. Investissez dans les analyses et leviers les plus pertinents.",
+      flash: { visual: 'flash-preparation' },
+      deep: { title: "La préparation — décryptage complet", visual: 'deep-preparation' },
+      actions: [
+        { id: 'A', type: 'info', name: 'Recherche internet marché', desc: 'Données basiques sur le marché des batteries lithium', cost: 500, unlocks: 'Arguments généraux marché' },
+        { id: 'B', type: 'info', name: 'Étude marché approfondie', desc: 'Analyse complète des acteurs, prix et tendances du marché européen', cost: 2500, unlocks: 'Mentionner BatteryTech + fiche complète P2' },
+        { id: 'C', type: 'ope', name: 'Benchmark prix sectoriel', desc: 'Comparatif prix batteries sur le marché européen', cost: 1500, unlocks: 'Argumenter avec prix marché' },
+        { id: 'D', type: 'info', name: 'Définition du BATNA', desc: 'Analyse des 2 fournisseurs alternatifs identifiés', cost: 1000, unlocks: 'Menacer de changer de fournisseur' },
+        { id: 'E', type: 'ope', name: 'Analyse TCO', desc: 'Coût total de possession : achat, logistique, qualité, fin de vie', cost: 1500, unlocks: 'Sortir du débat prix unitaire' },
+        { id: 'F', type: 'ope', name: 'Consultation juridique', desc: 'Revue du contrat actuel, identification des leviers contractuels', cost: 3000, unlocks: 'S\'appuyer sur clauses contractuelles' },
+        { id: 'TRAP1', type: 'trap', name: 'Réunion de cadrage interne', desc: 'Réunion avec les parties prenantes internes', cost: 1000, unlocks: null },
+        { id: 'TRAP2', type: 'trap', name: 'Questionnaire fournisseur', desc: 'Envoi d\'un questionnaire détaillé à POWERCELL', cost: 500, unlocks: null }
+      ],
+      events: [
+        { title: "Opportunité : étude gratuite", desc: "Un syndicat professionnel publie ce matin une étude gratuite sur le marché européen des batteries.", effect: "L'action recherche internet aurait été gratuite" },
+        { title: "Pression : réunion avancée", desc: "POWERCELL avance la réunion de négociation de 2 semaines. Vous manquez de temps.", effect: "Les analyses approfondies auraient coûté 20% de plus" },
+        { title: "Réseau : benchmark partagé", desc: "Votre directeur achats connaît un acheteur chez un concurrent qui partage son benchmark.", effect: "L'action benchmark aurait été réduite à 500 €" },
+        { title: "Phase calme", desc: "Aucun événement particulier cette phase — concentrez-vous sur vos choix.", effect: "Aucun effet sur les coûts" }
+      ]
+    },
+    2: {
+      title: "Phase 2 — Analyse du rapport de force",
+      subtitle: "Évaluez votre position face à POWERCELL. Les équipes bien informées en phase 1 ont un avantage.",
+      flash: { visual: 'flash-rapport-force' },
+      deep: { title: "Le rapport de force — décryptage complet", visual: 'deep-rapport-force' },
+      actions: [
+        { id: 'G', type: 'info', name: 'Analyse positionnement fournisseur', desc: 'Évaluation détaillée de la position de POWERCELL sur son marché', cost: 1000, unlocks: 'Utiliser la dépendance POWERCELL' },
+        { id: 'H', type: 'info', name: 'Cartographie alternatives sourcing', desc: 'Évaluation approfondie des 2 fournisseurs alternatifs', cost: 1500, unlocks: 'Présenter alternatives crédibles' },
+        { id: 'I', type: 'info', name: 'Données financières fournisseur', desc: 'Analyse bilan et santé financière de POWERCELL', cost: 2000, unlocks: 'Mentionner pression sur les marges' },
+        { id: 'J', type: 'free', name: 'Utiliser concurrent asiatique', desc: 'Disponible uniquement si étude approfondie faite en phase 1', cost: 0, unlocks: 'Renforcer menace BatteryTech', requires: 'B' },
+        { id: 'TRAP3', type: 'trap', name: 'Dossier de présentation VELOX', desc: 'Impression et reliure d\'un dossier de présentation', cost: 800, unlocks: null },
+        { id: 'TRAP4', type: 'trap', name: 'Appel de courtoisie POWERCELL', desc: 'Contact informel pour maintenir la relation', cost: 0, unlocks: null }
+      ],
+      events: [
+        { title: "Pression : marché oligopole", desc: "Une étude sectorielle révèle que le marché des batteries est en situation d'oligopole.", effect: "Les leviers de pression rapporteront un bonus en phase 4" },
+        { title: "Opportunité : données gratuites", desc: "Un cabinet d'analyse publie gratuitement les données financières des fournisseurs.", effect: "L'action données financières aurait été gratuite" },
+        { title: "Choc : incident qualité", desc: "Incident qualité signalé chez un client de POWERCELL en Allemagne — audit obligatoire.", effect: "Toutes les équipes perdent 1 500 €" },
+        { title: "Phase calme", desc: "Aucun événement particulier cette phase.", effect: "Aucun effet" }
+      ]
+    },
+    3: {
+      title: "Phase 3 — Choix de stratégie",
+      subtitle: "Choisissez UNE stratégie principale. Vous pouvez compléter avec d'autres achats selon votre budget.",
+      flash: { visual: 'flash-strategie' },
+      deep: { title: "Les stratégies de négociation — décryptage complet", visual: 'deep-strategie' },
+      actions: [
+        { id: 'K', type: 'ope', name: 'Stratégie compétitive', desc: 'Appel d\'offres formel, mise en concurrence documentée', cost: 1500, unlocks: 'Menace crédible d\'appel d\'offres', strategy: true },
+        { id: 'L', type: 'ope', name: 'Stratégie collaborative', desc: 'Accord long terme contre concessions prix', cost: 1000, unlocks: 'Proposer accord 2 ans contre 5%', strategy: true },
+        { id: 'M', type: 'ope', name: 'Stratégie de compromis', desc: 'Concessions réciproques identifiées', cost: 500, unlocks: 'Proposer concessions ciblées', strategy: true },
+        { id: 'N', type: 'info', name: 'Formation négociation', desc: 'Briefing sur techniques de concession et communication', cost: 1000, unlocks: 'Techniques d\'ancrage et reformulation' },
+        { id: 'O', type: 'free', name: 'Jouer la carte RSE', desc: 'Disponible uniquement si stratégie collaborative choisie', cost: 0, unlocks: 'Exiger bilan carbone RSE', requires: 'L' },
+        { id: 'TRAP5', type: 'trap', name: 'Formation développement personnel', desc: 'Formation soft skills pour toute l\'équipe', cost: 1500, unlocks: null },
+        { id: 'TRAP6', type: 'trap', name: 'Étude RSE interne VELOX', desc: 'Analyse de l\'empreinte carbone de VELOX', cost: 2000, unlocks: null }
+      ],
+      events: [
+        { title: "Opportunité : budget exceptionnel", desc: "Votre direction valide un budget exceptionnel pour sécuriser l'approvisionnement sur 2 ans.", effect: "La stratégie collaborative rapporte un bonus en phase 4" },
+        { title: "Pression : concurrent chez POWERCELL", desc: "Un article révèle que POWERCELL vient de signer avec un concurrent de VELOX.", effect: "La stratégie compétitive coûte 500 € de plus" },
+        { title: "Choc : réduction budgétaire", desc: "Votre DAF annonce une réduction budgétaire de 10% sur les achats.", effect: "Toutes les équipes perdent 1 000 €" },
+        { title: "Phase calme", desc: "Aucun événement particulier cette phase.", effect: "Aucun effet" }
+      ]
+    }
+  },
+
+  visualTemplates: {
+
+    // ============================================
+    // FLASH AVANT PHASE 1 : PRÉPARATION (solide)
+    // ============================================
+    'flash-preparation': `
+      <div class="knowledge-box flash">
+        <div class="knowledge-content">
+          <p>La <strong>préparation</strong> est l'étape la plus déterminante d'une négociation. Un acheteur bien préparé entre en négociation avec un avantage structurel.</p>
+        </div>
+
+        <div class="definition-box">
+          <span class="def-label">Définition</span>
+          <div class="def-content">La <strong>préparation</strong> repose sur une analyse approfondie du besoin, du marché et des enjeux économiques. Elle vise à définir des objectifs clairs et identifier les leviers de négociation.</div>
+        </div>
+
+        <h3 class="section-title">Les 3 piliers de la préparation</h3>
+        <div class="concept-grid">
+          <div class="concept-item">
+            <h5>🎯 Connaître son besoin</h5>
+            <p>Spécifications techniques, volumes, fréquence, niveau de service attendu, criticité du produit pour l'entreprise</p>
+          </div>
+          <div class="concept-item">
+            <h5>📊 Connaître son marché fournisseurs</h5>
+            <p>Acteurs présents, prix de référence, tendances, niveau de concurrence, risques sectoriels</p>
+          </div>
+          <div class="concept-item">
+            <h5>♟️ Définir sa stratégie</h5>
+            <p>Objectifs économiques, BATNA, scénarios possibles, leviers, zones de concession acceptables</p>
+          </div>
+        </div>
+
+        <h3 class="section-title">Les 5 étapes du processus de négociation</h3>
+        <ul class="bullet-list">
+          <li><strong>Préparation</strong> — analyse du besoin, marché, BATNA, stratégie</li>
+          <li><strong>Discussion</strong> — échange d'informations, clarification des positions</li>
+          <li><strong>Proposition</strong> — formulation des offres, concessions, ajustements</li>
+          <li><strong>Conclusion</strong> — formalisation de l'accord, contractualisation</li>
+          <li><strong>Suivi</strong> — évaluation de la performance, gestion de la relation</li>
+        </ul>
+
+        <div class="definition-box">
+          <span class="def-label">Le BATNA</span>
+          <div class="def-content"><strong>BATNA</strong> (Best Alternative to a Negotiated Agreement) = votre meilleure solution de rechange si la négociation échoue. Sans BATNA, vous êtes dépendant du fournisseur. Avec un BATNA crédible, vous avez un pouvoir réel.</div>
+        </div>
+
+        <div class="definition-box">
+          <span class="def-label">Le TCO</span>
+          <div class="def-content"><strong>TCO</strong> (Total Cost of Ownership) = somme de tous les coûts liés à un achat sur sa durée de vie. Inclut : prix d'achat, logistique, stockage, qualité, maintenance, fin de vie. Permet de sortir du seul débat sur le prix unitaire.</div>
+        </div>
+      </div>
+    `,
+
+    // ============================================
+    // FLASH AVANT PHASE 2 : RAPPORT DE FORCE (solide)
+    // ============================================
+    'flash-rapport-force': `
+      <div class="knowledge-box flash">
+        <div class="knowledge-content">
+          <p>Le <strong>rapport de force</strong> n'est jamais équilibré entre un acheteur et son fournisseur. Il dépend de variables structurelles et économiques que l'acheteur doit analyser pour les utiliser à son avantage.</p>
+        </div>
+
+        <div class="definition-box">
+          <span class="def-label">Définition</span>
+          <div class="def-content">Le <strong>rapport de force</strong> désigne la position relative de chaque partie dans la négociation. Il détermine qui peut imposer ses conditions et qui doit les accepter.</div>
+        </div>
+
+        <h3 class="section-title">Les 7 facteurs structurels du rapport de force</h3>
+        <ul class="bullet-list">
+          <li><strong>Nombre de fournisseurs disponibles</strong> — plus il y a d'alternatives, plus l'acheteur est fort</li>
+          <li><strong>Structure du marché</strong> — concurrentiel, oligopole, monopole</li>
+          <li><strong>Volume d'achat</strong> — un gros volume donne plus de pouvoir</li>
+          <li><strong>Dépendance économique</strong> — qui dépend de qui</li>
+          <li><strong>Différenciation du produit ou service</strong> — un produit unique renforce le fournisseur</li>
+          <li><strong>Coûts de changement de fournisseur</strong> — plus c'est coûteux, moins l'acheteur a de pouvoir</li>
+          <li><strong>Niveau d'information détenu par chaque partie</strong> — l'information est une arme</li>
+        </ul>
+
+        <div class="definition-box">
+          <span class="def-label">Matrice de Wajnstock</span>
+          <div class="def-content">La <strong>matrice de Wajnstock</strong> positionne chaque fournisseur selon deux axes : l'<strong>importance stratégique</strong> du produit acheté et le <strong>risque fournisseur</strong>. Elle oriente la stratégie à adopter pour chaque catégorie (simples, leviers, critiques, stratégiques).</div>
+        </div>
+      </div>
+    `,
+
+    // ============================================
+    // FLASH AVANT PHASE 3 : STRATÉGIE (solide)
+    // ============================================
+    'flash-strategie': `
+      <div class="knowledge-box flash">
+        <div class="knowledge-content">
+          <p>Il existe <strong>deux grandes logiques</strong> de négociation et <strong>trois stratégies</strong> à mobiliser selon le contexte. Le choix doit être cohérent avec votre rapport de force et vos objectifs.</p>
+        </div>
+
+        <h3 class="section-title">Les deux grandes logiques</h3>
+        <div class="concept-grid">
+          <div class="concept-item" style="border-left-color:#D85A30;">
+            <h5>⚔️ Négociation distributive</h5>
+            <p>Logique de rapport de force — focalisation sur le prix — relation court terme — faible partage d'information — concurrence entre fournisseurs</p>
+          </div>
+          <div class="concept-item" style="border-left-color:#1D9E75;">
+            <h5>🤝 Négociation intégrative</h5>
+            <p>Création de valeur commune — partage d'information — vision long terme — solutions mutuellement bénéfiques — adaptée aux relations stratégiques</p>
+          </div>
+        </div>
+
+        <h3 class="section-title">Les 3 stratégies mobilisables</h3>
+        <ul class="bullet-list">
+          <li><strong>Stratégie compétitive</strong> — recherche du gain maximal, pression sur les prix, approche court terme, risque de détériorer la relation</li>
+          <li><strong>Stratégie collaborative</strong> — recherche d'équilibre, transparence, coopération, vision long terme, relation durable</li>
+          <li><strong>Stratégie de compromis</strong> — concessions réciproques, solution intermédiaire acceptable, adaptation aux contraintes</li>
+        </ul>
+
+        <div class="definition-box">
+          <span class="def-label">Le choix de la stratégie</span>
+          <div class="def-content">Il n'existe pas de bonne ou mauvaise stratégie — il existe des stratégies <strong>adaptées ou inadaptées</strong> au contexte. Le choix dépend de l'importance stratégique du fournisseur, du rapport de force, et de vos objectifs long terme.</div>
+        </div>
+
+        <h3 class="section-title">Les enjeux actuels à intégrer</h3>
+        <ul class="bullet-list">
+          <li>Digitalisation et utilisation de la data</li>
+          <li>Volatilité des prix et incertitude économique</li>
+          <li>Intégration des critères RSE</li>
+          <li>Pression sur les coûts et besoin de flexibilité contractuelle</li>
+          <li>Complexification des chaînes d'approvisionnement</li>
+        </ul>
+      </div>
+    `,
+
+    // ============================================
+    // DEEP APRÈS PHASE 1 : PRÉPARATION (graphiques)
+    // ============================================
+    'deep-preparation': `
+      <div class="deep-section">
+        <h3>📐 Les 3 piliers de la préparation</h3>
+        <div class="svg-container">
+          <svg viewBox="0 0 700 340" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="pill1" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#7F77DD"/><stop offset="100%" stop-color="#534AB7"/>
+              </linearGradient>
+              <linearGradient id="pill2" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#1D9E75"/><stop offset="100%" stop-color="#0F6E56"/>
+              </linearGradient>
+              <linearGradient id="pill3" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#EF9F27"/><stop offset="100%" stop-color="#BA7517"/>
+              </linearGradient>
+            </defs>
+            <text x="350" y="30" text-anchor="middle" fill="#FAC775" font-size="18" font-weight="700">Une négociation réussie</text>
+            <rect x="340" y="50" width="20" height="30" fill="#FAC775"/>
+            <rect x="80" y="80" width="540" height="14" rx="7" fill="#FAC775" opacity="0.3"/>
+            <rect x="120" y="100" width="120" height="220" rx="10" fill="url(#pill1)"/>
+            <text x="180" y="150" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">Le besoin</text>
+            <text x="180" y="175" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="11">Volumes</text>
+            <text x="180" y="195" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="11">Spécifications</text>
+            <text x="180" y="215" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="11">Criticité</text>
+            <text x="180" y="235" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="11">Délais requis</text>
+            <text x="180" y="300" text-anchor="middle" fill="#fff" font-size="28">🎯</text>
+            <rect x="290" y="100" width="120" height="220" rx="10" fill="url(#pill2)"/>
+            <text x="350" y="150" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">Le marché</text>
+            <text x="350" y="175" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="11">Acteurs</text>
+            <text x="350" y="195" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="11">Prix référence</text>
+            <text x="350" y="215" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="11">Tendances</text>
+            <text x="350" y="235" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="11">Concurrence</text>
+            <text x="350" y="300" text-anchor="middle" fill="#fff" font-size="28">📊</text>
+            <rect x="460" y="100" width="120" height="220" rx="10" fill="url(#pill3)"/>
+            <text x="520" y="150" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">La stratégie</text>
+            <text x="520" y="175" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="11">Objectifs</text>
+            <text x="520" y="195" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="11">BATNA</text>
+            <text x="520" y="215" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="11">Leviers</text>
+            <text x="520" y="235" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="11">Scénarios</text>
+            <text x="520" y="300" text-anchor="middle" fill="#fff" font-size="28">♟️</text>
+          </svg>
+          <div class="svg-caption">Une négociation repose sur 3 piliers fondamentaux — aucun ne peut être négligé</div>
+        </div>
+      </div>
+
+      <div class="deep-section">
+        <h3>🔄 Le processus complet de négociation</h3>
+        <div class="svg-container">
+          <svg viewBox="0 0 720 200" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <marker id="arrow1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+                <path d="M2 2L8 5L2 8" fill="none" stroke="#AFA9EC" stroke-width="2"/>
+              </marker>
+            </defs>
+            <g>
+              <circle cx="70" cy="90" r="40" fill="#7F77DD"/>
+              <text x="70" y="85" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">1</text>
+              <text x="70" y="105" text-anchor="middle" fill="#fff" font-size="11">Préparer</text>
+              <text x="70" y="155" text-anchor="middle" fill="rgba(255,255,255,.7)" font-size="10">Besoin · Marché</text>
+              <text x="70" y="170" text-anchor="middle" fill="rgba(255,255,255,.7)" font-size="10">BATNA</text>
+            </g>
+            <line x1="115" y1="90" x2="175" y2="90" stroke="#AFA9EC" stroke-width="2" marker-end="url(#arrow1)"/>
+            <g>
+              <circle cx="215" cy="90" r="40" fill="#378ADD"/>
+              <text x="215" y="85" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">2</text>
+              <text x="215" y="105" text-anchor="middle" fill="#fff" font-size="11">Discuter</text>
+              <text x="215" y="155" text-anchor="middle" fill="rgba(255,255,255,.7)" font-size="10">Échange info</text>
+              <text x="215" y="170" text-anchor="middle" fill="rgba(255,255,255,.7)" font-size="10">Positions</text>
+            </g>
+            <line x1="260" y1="90" x2="320" y2="90" stroke="#AFA9EC" stroke-width="2" marker-end="url(#arrow1)"/>
+            <g>
+              <circle cx="360" cy="90" r="40" fill="#1D9E75"/>
+              <text x="360" y="85" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">3</text>
+              <text x="360" y="105" text-anchor="middle" fill="#fff" font-size="11">Proposer</text>
+              <text x="360" y="155" text-anchor="middle" fill="rgba(255,255,255,.7)" font-size="10">Offres</text>
+              <text x="360" y="170" text-anchor="middle" fill="rgba(255,255,255,.7)" font-size="10">Concessions</text>
+            </g>
+            <line x1="405" y1="90" x2="465" y2="90" stroke="#AFA9EC" stroke-width="2" marker-end="url(#arrow1)"/>
+            <g>
+              <circle cx="505" cy="90" r="40" fill="#EF9F27"/>
+              <text x="505" y="85" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">4</text>
+              <text x="505" y="105" text-anchor="middle" fill="#fff" font-size="11">Conclure</text>
+              <text x="505" y="155" text-anchor="middle" fill="rgba(255,255,255,.7)" font-size="10">Accord</text>
+              <text x="505" y="170" text-anchor="middle" fill="rgba(255,255,255,.7)" font-size="10">Contrat</text>
+            </g>
+            <line x1="550" y1="90" x2="610" y2="90" stroke="#AFA9EC" stroke-width="2" marker-end="url(#arrow1)"/>
+            <g>
+              <circle cx="650" cy="90" r="40" fill="#D85A30"/>
+              <text x="650" y="85" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">5</text>
+              <text x="650" y="105" text-anchor="middle" fill="#fff" font-size="11">Suivre</text>
+              <text x="650" y="155" text-anchor="middle" fill="rgba(255,255,255,.7)" font-size="10">Performance</text>
+              <text x="650" y="170" text-anchor="middle" fill="rgba(255,255,255,.7)" font-size="10">Relation</text>
+            </g>
+          </svg>
+          <div class="svg-caption">Le processus de négociation en 5 étapes — la préparation conditionne tout le reste</div>
+        </div>
+      </div>
+
+      <div class="deep-section">
+        <h3>💡 Les choix qui faisaient la différence</h3>
+        <div class="decryption-grid">
+          <div class="decryption-side good">
+            <h4>Les investissements gagnants</h4>
+            <ul>
+              <li><strong>Étude marché approfondie</strong> — vous débloque des informations critiques pour la phase 4</li>
+              <li><strong>BATNA</strong> — le levier le plus sous-estimé : sans alternative crédible, vous négociez en position de faiblesse</li>
+              <li><strong>TCO</strong> — permet de sortir du débat prix unitaire et de parler coût global</li>
+              <li><strong>Consultation juridique</strong> — révèle souvent des clauses oubliées qui deviennent des leviers</li>
+            </ul>
+          </div>
+          <div class="decryption-side bad">
+            <h4>Les pièges à éviter</h4>
+            <ul>
+              <li><strong>Réunion de cadrage interne</strong> — chronophage, pas de livrable exploitable en négociation</li>
+              <li><strong>Questionnaire fournisseur</strong> — POWERCELL ne répond pas avant la négociation, vous perdez du budget pour rien</li>
+              <li><strong>Trop d'actions basiques</strong> — mieux vaut une étude approfondie qu'une recherche internet superficielle</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="example-box">
+        <span class="ex-label">Exemple réel</span>
+        <div class="ex-content">Chez <strong>Renault</strong>, la préparation d'une négociation sur les batteries peut mobiliser jusqu'à <strong>6 mois d'analyse</strong>. Cela inclut des études de marché, des analyses TCO, des simulations financières et l'identification d'alternatives crédibles. Le BATNA est identifié dès le début — il oriente toute la stratégie de négociation.</div>
+      </div>
+    `,
+
+    // ============================================
+    // DEEP APRÈS PHASE 2 : RAPPORT DE FORCE (Wajnstock)
+    // ============================================
+    'deep-rapport-force': `
+      <div class="deep-section">
+        <h3>🗺️ La matrice de Wajnstock</h3>
+        <div class="svg-container">
+          <svg viewBox="0 0 700 500" xmlns="http://www.w3.org/2000/svg">
+            <line x1="100" y1="440" x2="640" y2="440" stroke="#fff" stroke-width="2"/>
+            <line x1="100" y1="60" x2="100" y2="440" stroke="#fff" stroke-width="2"/>
+            <polygon points="640,440 630,435 630,445" fill="#fff"/>
+            <polygon points="100,60 95,70 105,70" fill="#fff"/>
+            <text x="370" y="475" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="14" font-weight="600">Importance stratégique du produit →</text>
+            <text x="40" y="250" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="14" font-weight="600" transform="rotate(-90 40 250)">Risque fournisseur →</text>
+            <rect x="120" y="260" width="240" height="170" fill="#5DCAA5" opacity="0.35" stroke="#1D9E75" stroke-width="2"/>
+            <text x="240" y="300" text-anchor="middle" fill="#fff" font-size="16" font-weight="700">Simples</text>
+            <text x="240" y="325" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="12">Faible importance</text>
+            <text x="240" y="345" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="12">Faible risque</text>
+            <text x="240" y="380" text-anchor="middle" fill="#FAC775" font-size="11" font-style="italic">→ Automatiser, simplifier</text>
+            <text x="240" y="400" text-anchor="middle" fill="#FAC775" font-size="11" font-style="italic">Ex : fournitures bureau</text>
+            <rect x="380" y="260" width="240" height="170" fill="#85B7EB" opacity="0.35" stroke="#378ADD" stroke-width="2"/>
+            <text x="500" y="300" text-anchor="middle" fill="#fff" font-size="16" font-weight="700">Leviers</text>
+            <text x="500" y="325" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="12">Forte importance</text>
+            <text x="500" y="345" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="12">Faible risque</text>
+            <text x="500" y="380" text-anchor="middle" fill="#FAC775" font-size="11" font-style="italic">→ Mettre en concurrence</text>
+            <text x="500" y="400" text-anchor="middle" fill="#FAC775" font-size="11" font-style="italic">Ex : transport routier</text>
+            <rect x="120" y="80" width="240" height="170" fill="#FAC775" opacity="0.35" stroke="#EF9F27" stroke-width="2"/>
+            <text x="240" y="120" text-anchor="middle" fill="#fff" font-size="16" font-weight="700">Critiques</text>
+            <text x="240" y="145" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="12">Faible importance</text>
+            <text x="240" y="165" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="12">Fort risque</text>
+            <text x="240" y="200" text-anchor="middle" fill="#FAC775" font-size="11" font-style="italic">→ Sécuriser, stocker</text>
+            <text x="240" y="220" text-anchor="middle" fill="#FAC775" font-size="11" font-style="italic">Ex : pièces rares</text>
+            <rect x="380" y="80" width="240" height="170" fill="#F0997B" opacity="0.35" stroke="#D85A30" stroke-width="2"/>
+            <text x="500" y="120" text-anchor="middle" fill="#fff" font-size="16" font-weight="700">Stratégiques</text>
+            <text x="500" y="145" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="12">Forte importance</text>
+            <text x="500" y="165" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="12">Fort risque</text>
+            <text x="500" y="200" text-anchor="middle" fill="#FAC775" font-size="11" font-style="italic">→ Partenariat long terme</text>
+            <text x="500" y="220" text-anchor="middle" fill="#FAC775" font-size="11" font-style="italic">Ex : VELOX / POWERCELL</text>
+            <circle cx="550" cy="140" r="8" fill="#FAC775"/>
+            <text x="550" y="145" text-anchor="middle" fill="#000" font-size="11" font-weight="700">V</text>
+          </svg>
+          <div class="svg-caption">La matrice de Wajnstock — POWERCELL est un fournisseur <strong>stratégique</strong> pour VELOX (batteries critiques + fort risque)</div>
+        </div>
+      </div>
+
+      <div class="deep-section">
+        <h3>⚖️ Qui a le pouvoir ? L'équilibre du rapport de force</h3>
+        <div class="svg-container">
+          <svg viewBox="0 0 700 280" xmlns="http://www.w3.org/2000/svg">
+            <rect x="50" y="80" width="240" height="160" rx="14" fill="#1D9E75" opacity="0.25" stroke="#1D9E75" stroke-width="2"/>
+            <text x="170" y="115" text-anchor="middle" fill="#5DCAA5" font-size="15" font-weight="700">L'acheteur est fort</text>
+            <text x="170" y="145" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="12">• Nombreux fournisseurs</text>
+            <text x="170" y="165" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="12">• Gros volume d'achat</text>
+            <text x="170" y="185" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="12">• Produit standardisé</text>
+            <text x="170" y="205" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="12">• BATNA solide</text>
+            <text x="170" y="225" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="12">• Forte information</text>
+            <g transform="translate(345,160)">
+              <circle r="40" fill="#FAC775" opacity="0.3"/>
+              <text y="5" text-anchor="middle" fill="#FAC775" font-size="30">⚖️</text>
+            </g>
+            <rect x="410" y="80" width="240" height="160" rx="14" fill="#D85A30" opacity="0.25" stroke="#D85A30" stroke-width="2"/>
+            <text x="530" y="115" text-anchor="middle" fill="#F0997B" font-size="15" font-weight="700">Le fournisseur est fort</text>
+            <text x="530" y="145" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="12">• Peu d'alternatives</text>
+            <text x="530" y="165" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="12">• Faible volume acheté</text>
+            <text x="530" y="185" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="12">• Produit unique</text>
+            <text x="530" y="205" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="12">• Coûts de changement élevés</text>
+            <text x="530" y="225" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="12">• Faible information</text>
+            <text x="350" y="45" text-anchor="middle" fill="#AFA9EC" font-size="14" font-weight="700">Le rapport de force bascule selon 7 facteurs</text>
+          </svg>
+          <div class="svg-caption">L'acheteur peut travailler sur chacun de ces facteurs pour améliorer sa position</div>
+        </div>
+      </div>
+
+      <div class="deep-section">
+        <h3>💡 Les choix qui faisaient la différence</h3>
+        <div class="decryption-grid">
+          <div class="decryption-side good">
+            <h4>Les investissements gagnants</h4>
+            <ul>
+              <li><strong>Analyse positionnement</strong> — révèle que VELOX représente 8% du CA de POWERCELL, un levier réel</li>
+              <li><strong>Cartographie alternatives</strong> — des alternatives documentées sont une arme en négociation</li>
+              <li><strong>Données financières</strong> — connaître la pression sur les marges du fournisseur est un avantage tactique</li>
+              <li><strong>Concurrent asiatique</strong> — gratuit si étude approfondie P1, bonus tactique fort</li>
+            </ul>
+          </div>
+          <div class="decryption-side bad">
+            <h4>Les pièges à éviter</h4>
+            <ul>
+              <li><strong>Dossier de présentation</strong> — purement cosmétique, n'influence pas la négociation</li>
+              <li><strong>Appel de courtoisie</strong> — gratuit mais sans effet, POWERCELL ne cèdera pas sur un appel informel</li>
+              <li><strong>Investir sans analyse P1</strong> — sans les bases posées en phase 1, les analyses P2 perdent en efficacité</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="example-box">
+        <span class="ex-label">Cas réel : Apple et ses fournisseurs</span>
+        <div class="ex-content"><strong>Apple</strong> est le premier client de nombreux fournisseurs asiatiques. Cette dépendance permet à Apple d'imposer des conditions draconiennes : prix, délais, exclusivité technologique. À l'inverse, un petit client face à un fournisseur dominant subit les conditions imposées. <strong>L'information sur ces dépendances est cruciale</strong>.</div>
+      </div>
+    `,
+
+    // ============================================
+    // DEEP APRÈS PHASE 3 : STRATÉGIE (comparatif)
+    // ============================================
+    'deep-strategie': `
+      <div class="deep-section">
+        <h3>⚔️🤝 Distributive vs Intégrative — visuel</h3>
+        <div class="svg-container">
+          <svg viewBox="0 0 700 320" xmlns="http://www.w3.org/2000/svg">
+            <rect x="50" y="40" width="280" height="250" rx="14" fill="#D85A30" opacity="0.2" stroke="#D85A30" stroke-width="2"/>
+            <text x="190" y="75" text-anchor="middle" fill="#F0997B" font-size="16" font-weight="700">⚔️ Distributive</text>
+            <text x="190" y="95" text-anchor="middle" fill="rgba(255,255,255,.75)" font-size="12" font-style="italic">"Win / Lose"</text>
+            <rect x="90" y="120" width="200" height="20" rx="10" fill="#FAC775"/>
+            <text x="120" y="134" text-anchor="middle" fill="#412402" font-size="11" font-weight="700">Acheteur</text>
+            <text x="260" y="134" text-anchor="middle" fill="#412402" font-size="11" font-weight="700">Fournisseur</text>
+            <text x="190" y="170" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="12">• Rapport de force</text>
+            <text x="190" y="190" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="12">• Focus prix</text>
+            <text x="190" y="210" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="12">• Court terme</text>
+            <text x="190" y="230" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="12">• Info cachée</text>
+            <text x="190" y="270" text-anchor="middle" fill="#F0997B" font-size="11" font-style="italic">"Le gâteau est fixe"</text>
+            <rect x="370" y="40" width="280" height="250" rx="14" fill="#1D9E75" opacity="0.2" stroke="#1D9E75" stroke-width="2"/>
+            <text x="510" y="75" text-anchor="middle" fill="#5DCAA5" font-size="16" font-weight="700">🤝 Intégrative</text>
+            <text x="510" y="95" text-anchor="middle" fill="rgba(255,255,255,.75)" font-size="12" font-style="italic">"Win / Win"</text>
+            <rect x="410" y="115" width="200" height="30" rx="15" fill="#5DCAA5"/>
+            <text x="430" y="134" text-anchor="middle" fill="#04342C" font-size="11" font-weight="700">Acheteur</text>
+            <text x="590" y="134" text-anchor="middle" fill="#04342C" font-size="11" font-weight="700">Fournisseur</text>
+            <text x="510" y="170" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="12">• Création valeur</text>
+            <text x="510" y="190" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="12">• Focus global</text>
+            <text x="510" y="210" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="12">• Long terme</text>
+            <text x="510" y="230" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="12">• Info partagée</text>
+            <text x="510" y="270" text-anchor="middle" fill="#5DCAA5" font-size="11" font-style="italic">"On agrandit le gâteau"</text>
+          </svg>
+          <div class="svg-caption">Deux logiques fondamentalement différentes — le choix dépend du contexte et de la relation</div>
+        </div>
+      </div>
+
+      <div class="deep-section">
+        <h3>🎯 Les 3 stratégies et leurs usages</h3>
+        <div class="svg-container">
+          <svg viewBox="0 0 700 280" xmlns="http://www.w3.org/2000/svg">
+            <g>
+              <rect x="40" y="60" width="200" height="180" rx="14" fill="#D85A30" opacity="0.25" stroke="#D85A30" stroke-width="2"/>
+              <text x="140" y="95" text-anchor="middle" fill="#F0997B" font-size="15" font-weight="700">Compétitive</text>
+              <text x="140" y="130" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="12">Gain maximal</text>
+              <text x="140" y="150" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="12">Pression prix</text>
+              <text x="140" y="170" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="12">Court terme</text>
+              <text x="140" y="210" text-anchor="middle" fill="#FAC775" font-size="11" font-style="italic">Si marché concurrentiel</text>
+              <text x="140" y="225" text-anchor="middle" fill="#FAC775" font-size="11" font-style="italic">Non-stratégique</text>
+            </g>
+            <g>
+              <rect x="250" y="60" width="200" height="180" rx="14" fill="#1D9E75" opacity="0.25" stroke="#1D9E75" stroke-width="2"/>
+              <text x="350" y="95" text-anchor="middle" fill="#5DCAA5" font-size="15" font-weight="700">Collaborative</text>
+              <text x="350" y="130" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="12">Équilibre</text>
+              <text x="350" y="150" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="12">Transparence</text>
+              <text x="350" y="170" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="12">Long terme</text>
+              <text x="350" y="210" text-anchor="middle" fill="#FAC775" font-size="11" font-style="italic">Relation stratégique</text>
+              <text x="350" y="225" text-anchor="middle" fill="#FAC775" font-size="11" font-style="italic">Fournisseur critique</text>
+            </g>
+            <g>
+              <rect x="460" y="60" width="200" height="180" rx="14" fill="#EF9F27" opacity="0.25" stroke="#EF9F27" stroke-width="2"/>
+              <text x="560" y="95" text-anchor="middle" fill="#FAC775" font-size="15" font-weight="700">Compromis</text>
+              <text x="560" y="130" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="12">Concessions</text>
+              <text x="560" y="150" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="12">réciproques</text>
+              <text x="560" y="170" text-anchor="middle" fill="rgba(255,255,255,.85)" font-size="12">Solution médiane</text>
+              <text x="560" y="210" text-anchor="middle" fill="#FAC775" font-size="11" font-style="italic">Contraintes fortes</text>
+              <text x="560" y="225" text-anchor="middle" fill="#FAC775" font-size="11" font-style="italic">Des deux côtés</text>
+            </g>
+          </svg>
+          <div class="svg-caption">Les 3 stratégies mobilisables — le choix dépend du type de fournisseur et du contexte</div>
+        </div>
+      </div>
+
+      <div class="deep-section">
+        <h3>💡 Les choix qui faisaient la différence</h3>
+        <div class="decryption-grid">
+          <div class="decryption-side good">
+            <h4>Les investissements gagnants</h4>
+            <ul>
+              <li><strong>Stratégie collaborative</strong> — adaptée à POWERCELL, fournisseur stratégique : bonus élevé en phase 4</li>
+              <li><strong>Formation négociation</strong> — donne des techniques utilisables à tout moment</li>
+              <li><strong>Carte RSE</strong> — gratuite si stratégie collaborative, elle devient un levier différenciant</li>
+              <li><strong>Stratégie compétitive</strong> — efficace si bien préparée, mais risque de fragiliser la relation</li>
+            </ul>
+          </div>
+          <div class="decryption-side bad">
+            <h4>Les pièges à éviter</h4>
+            <ul>
+              <li><strong>Formation développement personnel</strong> — trop générique, aucune application directe en négociation</li>
+              <li><strong>Étude RSE interne VELOX</strong> — hors sujet, ne concerne pas le fournisseur</li>
+              <li><strong>Pas de stratégie choisie</strong> — sans cadre, la phase 4 devient improvisée</li>
+              <li><strong>Stratégie compétitive sans BATNA</strong> — bluff qui peut se retourner contre vous</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="example-box">
+        <span class="ex-label">Cas réel : Carrefour vs Danone (2018)</span>
+        <div class="ex-content">En 2018, <strong>Carrefour a déréférencé 90 produits Danone</strong> pendant les négociations commerciales — stratégie distributive pure. Résultat : pression forte mais relation dégradée pendant des mois. À l'inverse, <strong>Toyota et ses fournisseurs japonais</strong> utilisent depuis 50 ans une approche intégrative : contrats pluriannuels, co-développement, partage des gains de productivité. Les deux approches fonctionnent dans des contextes différents.</div>
+      </div>
+
+      <div class="example-box">
+        <span class="ex-label">Les enjeux actuels de la négociation</span>
+        <div class="ex-content">Les <strong>enjeux actuels</strong> (digitalisation, RSE, volatilité des prix, flexibilité contractuelle, complexification des chaînes) se gèrent mieux dans une relation de confiance. Les acheteurs modernes privilégient les <strong>relations durables</strong> avec leurs fournisseurs stratégiques — c'est le sens de l'évolution du métier.</div>
+      </div>
+    `
+  }
+};
+
+// =============================================
+// ÉTAT DU JEU
+// =============================================
+let gameState = {
+  currentPhase: 1,
+  currentScreen: 'welcome',
+  selectedTeamIndex: 0,
+  teams: [],
+  phaseSelections: {}
+};
+
+function startGame() {
+  const teamInputs = document.querySelectorAll('#teamsConfig input');
+  gameState.teams = Array.from(teamInputs).map((input, i) => ({
+    id: i + 1, name: input.value || `Équipe ${i + 1}`, budget: 15000,
+    actionsBought: [], capabilities: [], capabilitiesPlayed: {}, conditions: {},
+    score: { conditions: 0, budget: 0, tactical: 0, total: 0 }
+  }));
+  document.getElementById('mainHeader').style.display = 'flex';
+  renderPhaseIndicator();
+  showScreen('rules');
+}
+
+function renderPhaseIndicator() {
+  const container = document.getElementById('phaseIndicator');
+  container.innerHTML = '';
+  for (let i = 1; i <= 5; i++) {
+    const dot = document.createElement('div');
+    dot.className = 'phase-dot';
+    if (i < gameState.currentPhase) dot.classList.add('done');
+    if (i === gameState.currentPhase) dot.classList.add('active');
+    dot.textContent = i;
+    container.appendChild(dot);
+  }
+}
+
+function showScreen(screenName) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + screenName).classList.add('active');
+  gameState.currentScreen = screenName;
+  window.scrollTo(0, 0);
+}
+
+function goToFlash(phase) {
+  gameState.currentPhase = phase;
+  renderPhaseIndicator();
+  const data = GAME_DATA.phases[phase];
+  document.getElementById('flashTitle').textContent = data.title;
+  const visualKey = data.flash.visual;
+  document.getElementById('flashContent').innerHTML = GAME_DATA.visualTemplates[visualKey] || '';
+  showScreen('flash');
+}
+
+function goToPhase() {
+  const phase = gameState.currentPhase;
+  if (phase === 4) { showScreen('phase4'); return; }
+  if (phase === 5) { showScreen('final'); return; }
+  const data = GAME_DATA.phases[phase];
+  document.getElementById('phaseTitle').textContent = data.title;
+  document.getElementById('phaseSubtitle').textContent = data.subtitle;
+  gameState.selectedTeamIndex = 0;
+  gameState.phaseSelections = {};
+  gameState.teams.forEach(t => { gameState.phaseSelections[t.id] = []; });
+  renderTeams();
+  renderTeamTabs();
+  renderActions();
+  showScreen('phase');
+}
+
+function renderTeams() {
+  const container = document.getElementById('teamsDisplay');
+  container.innerHTML = '';
+  gameState.teams.forEach((team, i) => {
+    const card = document.createElement('div');
+    card.className = 'team-card' + (i === gameState.selectedTeamIndex ? ' selected' : '');
+    let budgetClass = '';
+    if (team.budget < 3000) budgetClass = 'warning';
+    if (team.budget < 1000) budgetClass = 'danger';
+    const tagsHtml = team.actionsBought.map(aid => {
+      const action = findAction(aid);
+      return `<span class="tag">${action ? action.name : aid}</span>`;
+    }).join('');
+    card.innerHTML = `
+      <div class="team-header">
+        <div class="team-name">${team.name}</div>
+        <div class="team-budget ${budgetClass}">${team.budget.toLocaleString()} €</div>
+      </div>
+      <div class="team-actions-list">
+        ${team.actionsBought.length ? `<strong>Acquis :</strong><br>${tagsHtml}` : '<em style="opacity:.5;">Aucune action achetée</em>'}
+      </div>`;
+    container.appendChild(card);
+  });
+}
+
+function findAction(actionId) {
+  for (let p in GAME_DATA.phases) {
+    const found = GAME_DATA.phases[p].actions.find(a => a.id === actionId);
+    if (found) return found;
+  }
+  return null;
+}
+
+function renderTeamTabs() {
+  const container = document.getElementById('teamTabs');
+  container.innerHTML = '';
+  gameState.teams.forEach((team, i) => {
+    const tab = document.createElement('div');
+    tab.className = 'team-tab' + (i === gameState.selectedTeamIndex ? ' active' : '');
+    tab.textContent = team.name;
+    tab.onclick = () => { gameState.selectedTeamIndex = i; renderTeams(); renderTeamTabs(); renderActions(); };
+    container.appendChild(tab);
+  });
+}
+
+function renderActions() {
+  const phase = gameState.currentPhase;
+  const data = GAME_DATA.phases[phase];
+  const team = gameState.teams[gameState.selectedTeamIndex];
+  const selections = gameState.phaseSelections[team.id] || [];
+  const container = document.getElementById('actionsGrid');
+  container.innerHTML = '';
+  data.actions.forEach(action => {
+    const card = document.createElement('div');
+    card.className = 'action-card';
+    const isSelected = selections.includes(action.id);
+    if (isSelected) card.classList.add('selected');
+    let disabled = false;
+    if (action.requires && !team.actionsBought.includes(action.requires)) {
+      disabled = true; card.classList.add('disabled');
+    }
+    if (action.strategy) {
+      const hasOtherStrategy = selections.some(id => {
+        const a = data.actions.find(x => x.id === id);
+        return a && a.strategy && a.id !== action.id;
+      });
+      if (hasOtherStrategy) { disabled = true; card.classList.add('disabled'); }
+    }
+    const currentCost = selections.reduce((sum, id) => sum + (data.actions.find(a => a.id === id)?.cost || 0), 0);
+    if (!isSelected && team.budget - currentCost < action.cost) {
+      disabled = true; card.classList.add('disabled');
+    }
+    card.innerHTML = `
+      <div class="action-check">✓</div>
+      <div class="action-name">${action.name}</div>
+      <div class="action-desc">${action.desc}</div>
+      <div class="action-cost">${action.cost.toLocaleString()} €</div>`;
+    if (!disabled) card.onclick = () => toggleAction(action.id);
+    container.appendChild(card);
+  });
+  updatePhaseInfo();
+}
+
+function toggleAction(actionId) {
+  const team = gameState.teams[gameState.selectedTeamIndex];
+  const selections = gameState.phaseSelections[team.id];
+  const idx = selections.indexOf(actionId);
+  if (idx >= 0) selections.splice(idx, 1); else selections.push(actionId);
+  renderActions();
+}
+
+function updatePhaseInfo() {
+  const team = gameState.teams[gameState.selectedTeamIndex];
+  const selections = gameState.phaseSelections[team.id] || [];
+  const data = GAME_DATA.phases[gameState.currentPhase];
+  const totalCost = selections.reduce((sum, id) => sum + (data.actions.find(a => a.id === id)?.cost || 0), 0);
+  document.getElementById('phaseInfo').innerHTML = `<strong>${team.name}</strong> — ${selections.length} action(s) sélectionnée(s) · Coût : <strong>${totalCost.toLocaleString()} €</strong> · Reste après : <strong>${(team.budget - totalCost).toLocaleString()} €</strong>`;
+}
+
+function validatePhase() {
+  const phase = gameState.currentPhase;
+  const data = GAME_DATA.phases[phase];
+  gameState.teams.forEach(team => {
+    const selections = gameState.phaseSelections[team.id] || [];
+    selections.forEach(actionId => {
+      const action = data.actions.find(a => a.id === actionId);
+      if (action) {
+        team.budget -= action.cost;
+        team.actionsBought.push(actionId);
+        if (action.unlocks && action.type !== 'trap') team.capabilities.push(action.unlocks);
+      }
+    });
+  });
+  const event = data.events[Math.floor(Math.random() * data.events.length)];
+  document.getElementById('eventTitle').textContent = event.title;
+  document.getElementById('eventDesc').textContent = event.desc;
+  document.getElementById('eventEffect').textContent = '⚡ ' + event.effect;
+  showScreen('event');
+}
+
+function goToDeep() {
+  const data = GAME_DATA.phases[gameState.currentPhase];
+  document.getElementById('deepTitle').textContent = data.deep.title;
+  const visualKey = data.deep.visual;
+  document.getElementById('deepContent').innerHTML = GAME_DATA.visualTemplates[visualKey] || '';
+  showScreen('deep');
+}
+
+function nextPhase() {
+  gameState.currentPhase++;
+  renderPhaseIndicator();
+  if (gameState.currentPhase <= 3) goToFlash(gameState.currentPhase);
+  else if (gameState.currentPhase === 4) showScreen('phase4');
+  else showScreen('final');
+}
+</script>
+</body>
+</html>
